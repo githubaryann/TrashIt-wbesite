@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TrashIt — Smart Urban Trash Pickup</title>
+
+<!-- Leaflet MAP CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Arial;background:#f6f7fb;color:#111}
+header{background:#fff;padding:14px 20px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:900;font-size:22px}
+.logo span{color:#10b981}
+nav a{margin:0 10px;color:#444;text-decoration:none;font-size:14px}
+nav a:hover{color:#10b981}
+.btn{background:#10b981;color:#fff;border:none;border-radius:16px;padding:9px 15px;cursor:pointer}
+.btn:hover{background:#0d946a}
+.container{max-width:1050px;margin:0 auto;padding:20px}
+
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:40px 0}
+.hero h2{font-size:34px;margin:0 0 10px}
+.hero p{color:#555}
+
+.playground{background:#fff;border-radius:20px;padding:18px;box-shadow:0 15px 35px rgba(0,0,0,.06)}
+.trash-items{display:flex;gap:8px;flex-wrap:wrap}
+.item{padding:7px 10px;border-radius:14px;border:1px solid #ddd;background:#fff;cursor:grab;font-size:13px}
+.bin-area{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.bin{width:120px;height:140px;border:3px dashed #9ca3af;border-radius:12px;display:flex;justify-content:center;align-items:center;transition:.25s}
+.bin.fill{background:#ecfdf5;border-color:#10b981}
+.bin::before{content:"🗑️";font-size:40px}
+.msg{display:none;color:#059669;font-weight:600}
+
+.section{padding:70px 0}
+.white{background:#fff}
+.gray{background:#f3f4f6}
+.title{text-align:center;font-size:26px;margin-bottom:25px}
+.grid-3{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.06);padding:16px}
+.card h4{margin:4px 0}
+.card p{font-size:14px;color:#666}
+
+.plan-toggle{display:flex;justify-content:center;gap:6px;margin-bottom:15px}
+.plan-toggle button{border:1px solid #e5e7eb;background:#fff;padding:6px 14px;border-radius:16px;cursor:pointer}
+.plan-toggle .active, .plan-toggle button:hover{background:#10b981;color:#fff}
+.plan-box{text-align:center;background:#fff;padding:18px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.06);max-width:520px;margin:0 auto}
+.plan-box ul{list-style:none;padding:0;color:#555;font-size:14px}
+.price{font-size:30px;font-weight:700;margin:8px 0}
+
+.calc{background:#fff;border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.06);max-width:520px;margin:0 auto}
+.input{width:100%;padding:9px;border-radius:12px;border:1px solid #ddd}
+.input:focus{outline:none;border-color:#06b6d4}
+
+.founder{background:#ecfdf5;border-radius:18px;padding:18px;text-align:center}
+
+#map{height:350px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+
+footer{background:#fff;border-top:1px solid #e5e7eb;padding:20px;text-align:center;font-size:13px;color:#555}
+
+@media (max-width:750px){.hero{grid-template-columns:1fr}}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">Trash<span>It</span></div>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#bags">Smart Bags</a>
+    <a href="#plans">Plans</a>
+    <a href="#calc">Estimate Cost</a>
+    <a href="#mapSection">Coverage</a>
+    <a href="#contact">Pickup</a>
+  </nav>
+  <button class="btn" onclick="document.getElementById('interactive').scrollIntoView({behavior:'smooth'})">
+    Try Demo
+  </button>
+</header>
+
+<div class="container">
+
+<!-- HERO & DEMO -->
+<section class="hero">
+  <div>
+    <h2>Trash pickup made simple — built for city life 🌆</h2>
+    <p>Instant, weekly, or monthly pickups — sealed, clean, and responsibly handled.</p>
+    <p><b>Earn ₹5 credits every time you reuse delivery paper bags.</b></p>
+  </div>
+
+  <div class="playground" id="interactive">
+    <h4>Drag trash into the can 👇</h4>
+
+    <div class="trash-items">
+      <div class="item" draggable="true">🍕 Food Waste</div>
+      <div class="item" draggable="true">🧃 Plastic Cup</div>
+      <div class="item" draggable="true">📦 Paper Package</div>
+      <div class="item" draggable="true">📰 Newspapers</div>
+    </div>
+
+    <div class="bin-area">
+      <div class="bin" id="bin"></div>
+      <div class="msg" id="msg">Nice! TrashIt will pick this up cleanly 🚚</div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how" class="section white">
+  <h3 class="title">How TrashIt works</h3>
+  <div class="grid-3">
+    <div class="card"><h4>1️⃣ Seal</h4><p>Leak-proof TrashIt smart bag.</p></div>
+    <div class="card"><h4>2️⃣ Reuse</h4><p>Put it inside any paper bag — earn credits.</p></div>
+    <div class="card"><h4>3️⃣ Pickup</h4><p>We collect & dispose responsibly.</p></div>
+  </div>
+</section>
+
+<!-- BAGS -->
+<section id="bags" class="section gray">
+  <h3 class="title">Smart leak-proof bags + ₹5 rewards</h3>
+  <div class="grid-3">
+    <div class="card"><h4>No leaks</h4><p>Odor-lock sealed design.</p></div>
+    <div class="card"><h4>QR tracking</h4><p>Credits added automatically.</p></div>
+    <div class="card"><h4>Driver-friendly</h4><p>Cleaner, faster pickups.</p></div>
+  </div>
+</section>
+
+<!-- PLANS -->
+<section id="plans" class="section white">
+  <h3 class="title">Choose a plan</h3>
+
+  <div class="plan-toggle">
+    <button onclick="selectPlan('instant')">Instant</button>
+    <button onclick="selectPlan('weekly')">Weekly</button>
+    <button onclick="selectPlan('monthly')" class="active">Monthly</button>
+  </div>
+
+  <div class="plan-box">
+    <h4 id="planTitle">Monthly plan</h4>
+    <p id="planDesc">Best value — 4 scheduled pickups</p>
+    <div class="price" id="planPrice">₹349</div>
+    <ul>
+      <li>✔ Smart bags included</li>
+      <li>✔ ₹5 rewards every pickup</li>
+      <li>✔ WhatsApp support</li>
+      <li>✔ Greener clustered routes</li>
+    </ul>
+  </div>
+</section>
+
+<!-- CALCULATOR -->
+<section id="calc" class="section gray">
+  <h3 class="title">Estimate your monthly cost</h3>
+  <div class="calc">
+    <label>Pickups per month:</label>
+    <input id="pickups" class="input" type="number" value="4" min="1" />
+    <button class="btn" style="margin-top:10px" onclick="calculate()">Calculate</button>
+    <p id="calcResult" style="margin-top:10px;font-weight:600"></p>
+  </div>
+</section>
+
+<!-- MAP -->
+<section id="mapSection" class="section white">
+  <h3 class="title">We currently operate here</h3>
+  <div id="map"></div>
+  <p style="text-align:center;color:#555;margin-top:8px">
+    Delhi • Gurgaon • Nearby expansion soon 🚀
+  </p>
+</section>
+
+<!-- FORM -->
+<section id="contact" class="section gray">
+  <h3 class="title">Request a pickup</h3>
+  <div class="calc" id="formBox">
+    <input class="input" placeholder="Name" />
+    <input class="input" placeholder="Phone" />
+    <input class="input" placeholder="Area / Locality" />
+    <textarea class="input" placeholder="What should we pick up?"></textarea>
+    <button class="btn" onclick="submitForm()">Submit</button>
+  </div>
+  <p id="thanks" style="display:none;text-align:center;font-weight:600;color:#059669">
+    Thanks! We’ll confirm your slot soon.
+  </p>
+</section>
+
+<!-- FOUNDER -->
+<section class="section white">
+  <div class="founder">
+    <h3>👤 Founder</h3>
+    <p><b>Aryan Sagar Singh</b></p>
+    <p>Building TrashIt to make cities cleaner, simpler, and smarter.</p>
+  </div>
+</section>
+
+</div>
+
+<footer>
+  © <span id="year"></span> TrashIt — Clean, simple, responsible.
+</footer>
+
+<!-- Leaflet MAP JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// drag demo
+const bin=document.getElementById("bin"),msg=document.getElementById("msg");
+document.querySelectorAll(".item").forEach(i=>{
+  i.addEventListener("dragstart",()=>i.classList.add("dragging"));
+  i.addEventListener("dragend",()=>i.classList.remove("dragging"));
+});
+bin.addEventListener("dragover",e=>{e.preventDefault();bin.classList.add("fill")});
+bin.addEventListener("dragleave",()=>bin.classList.remove("fill"));
+bin.addEventListener("drop",e=>{
+  e.preventDefault();bin.classList.add("fill");
+  msg.style.display="block";setTimeout(()=>msg.style.display="none",1800);
+});
+
+// plans
+const plans={
+  instant:{title:"Instant plan",desc:"On-demand pickup in your slot",price:"₹99"},
+  weekly:{title:"Weekly plan",desc:"One pickup every week",price:"₹279"},
+  monthly:{title:"Monthly plan",desc:"Best value — 4 scheduled pickups",price:"₹349"}
+};
+function selectPlan(type){
+  document.getElementById("planTitle").innerText=plans[type].title;
+  document.getElementById("planDesc").innerText=plans[type].desc;
+  document.getElementById("planPrice").innerText=plans[type].price;
+  document.querySelectorAll(".plan-toggle button").forEach(b=>b.classList.remove("active"));
+  event.target.classList.add("active");
+}
+
+// calculator
+function calculate(){
+  const n=parseInt(document.getElementById("pickups").value||0);
+  const per=60;
+  document.getElementById("calcResult").innerText=`Estimated: ₹${n*per} / month (approx)`;
+}
+
+// form
+function submitForm(){
+  document.getElementById("formBox").style.display="none";
+  document.getElementById("thanks").style.display="block";
+}
+
+document.getElementById("year").innerText=new Date().getFullYear();
+
+// MAP — centered on Delhi/Gurgaon
+const map=L.map('map').setView([28.6139,77.2090],10);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19
+}).addTo(map);
+
+L.marker([28.6139,77.2090]).addTo(map).bindPopup("Delhi HQ");
+L.marker([28.4595,77.0266]).addTo(map).bindPopup("Gurgaon Service Area");
+</script>
+
+</body>
+</html>
